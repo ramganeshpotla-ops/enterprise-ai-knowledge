@@ -1,0 +1,190 @@
+import pytest
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.api.main import app
+from app.database import Base, get_db
+
+
+client = TestClient(app)
+
+def test_health_check():
+    response = client.get("/health")
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "status" : "healthy",
+        "message" : "Application is running"
+    }
+
+def test_create_document():
+    response = client.post("/documents",
+                           json ={
+                                 "title": "Employee Handbook",
+                                 "filename": "handbook.pdf"   
+                           })
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["title"] == "Employee Handbook"
+    assert data["filename"] == "handbook.pdf"
+    assert "id" in data
+    assert isinstance(data["id"], str)
+
+def test_create_document_missing_filename():
+    response = client.post("/documents"
+                           ,json ={
+                                 "title": "Employee Handbook"  
+                           })
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == [
+    "body",
+    "filename"
+]
+    
+
+def test_get_documents():
+    client.post(
+        "/documents",
+        json={
+            "title": "Employee Handbook",
+            "filename": "handbook.pdf"
+        }
+    )
+
+    client.post(
+        "/documents",
+        json={
+            "title": "Company Policy",
+            "filename": "policy.pdf"
+        }
+    )
+
+    response = client.get("/documents")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+
+def test_get_document_by_id():
+    # Create a document first
+    create_response = client.post(
+        "/documents",
+        json={
+            "title" : "company policy",
+            "filename" : "salary.pdf"
+        }
+        
+   )
+    
+
+    document_id = create_response.json()["id"]
+
+    response = client.get(f"/documents/{document_id}")
+
+    assert response.status_code == 200
+    assert response.json()["id"] == document_id
+    assert response.json()["title"] == "company policy"
+
+# get test for invalid
+
+def test_get_document_by_id_not_found():
+    response = client.get("/documents/invalid-id")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Document not found"}
+
+#put test
+
+def test_update_document():
+      create_response = client.post(
+             "/documents",
+             json={
+                 "title" : "company policy",
+                 "filename" : "salary.pdf"
+             }
+             
+        )
+      
+      document_id = create_response.json()["id"]
+
+      update_response = client.put(
+          f"/documents/{document_id}",
+          json={
+              "title" : "updated company policy",
+              "filename" : "updated_salary.pdf"
+          }
+      )
+      assert update_response.status_code == 200
+      assert update_response.json()["id"] == document_id
+      assert update_response.json()["title"] == "updated company policy"
+      assert update_response.json()["filename"] == "updated_salary.pdf"
+
+# delete test
+
+def test_delete_document():
+      create_response = client.post(
+             "/documents",
+             json={
+                 "title" : "company policy",
+                 "filename" : "salary.pdf"
+             }
+             
+        )
+      document_id = create_response.json()["id"]
+
+      delete_response = client.delete(f"/documents/{document_id}")
+      assert delete_response.status_code == 200
+      assert delete_response.json() == {"message": "Document deleted successfully"}
+      assert client.get(f"/documents/{document_id}").status_code == 404
+
+# invalid id test for delete
+
+def test_delete_document_not_found():
+        response = client.delete("/documents/invalid-id")
+        assert response.status_code == 404
+        assert response.json() == {"detail": "Document not found"}
+
+# Separate test database (in-memory SQLite)
+TEST_DATABASE_URL = "sqlite://"
+
+test_engine = create_engine(
+    TEST_DATABASE_URL,
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool
+)
+
+TestingSessionLocal = sessionmaker(
+    bind=test_engine,
+    autocommit=False,
+    autoflush=False
+)
+
+
+# Create test database tables
+Base.metadata.create_all(bind=test_engine)
+
+
+# Override production database dependency
+def override_get_db():
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+app.dependency_overrides[get_db] = override_get_db
+
+client = TestClient(app)
+
+
+# Reset database before every test
+@pytest.fixture(autouse=True)
+def reset_database():
+    Base.metadata.drop_all(bind=test_engine)
+    Base.metadata.create_all(bind=test_engine)
+    yield
