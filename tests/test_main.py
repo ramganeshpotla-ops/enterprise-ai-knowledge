@@ -1,5 +1,5 @@
 import pytest
-
+from pathlib import Path
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -45,8 +45,8 @@ def test_create_document_missing_filename():
     "body",
     "filename"
 ]
-    
 
+    
 def test_get_documents():
     client.post(
         "/documents",
@@ -68,6 +68,8 @@ def test_get_documents():
 
     assert response.status_code == 200
     assert len(response.json()) == 2
+
+
 
 def test_get_document_by_id():
     # Create a document first
@@ -100,28 +102,28 @@ def test_get_document_by_id_not_found():
 #put test
 
 def test_update_document():
-      create_response = client.post(
-             "/documents",
-             json={
-                 "title" : "company policy",
-                 "filename" : "salary.pdf"
-             }
-             
-        )
-      
-      document_id = create_response.json()["id"]
+    create_response = client.post(
+        "/documents",
+        json={
+            "title": "company policy",
+            "filename": "salary.pdf"
+        }
+    )
 
-      update_response = client.put(
-          f"/documents/{document_id}",
-          json={
-              "title" : "updated company policy",
-              "filename" : "updated_salary.pdf"
-          }
-      )
-      assert update_response.status_code == 200
-      assert update_response.json()["id"] == document_id
-      assert update_response.json()["title"] == "updated company policy"
-      assert update_response.json()["filename"] == "updated_salary.pdf"
+    document_id = create_response.json()["id"]
+
+    update_response = client.put(
+        f"/documents/{document_id}",
+        json={
+            "title": "updated company policy",
+            "filename": "updated_salary.pdf"
+        }
+    )
+
+    assert update_response.status_code == 200
+    assert update_response.json()["id"] == document_id
+    assert update_response.json()["title"] == "updated company policy"
+    assert update_response.json()["filename"] == "updated_salary.pdf"
 
 # delete test
 
@@ -188,3 +190,65 @@ def reset_database():
     Base.metadata.drop_all(bind=test_engine)
     Base.metadata.create_all(bind=test_engine)
     yield
+
+
+def test_upload_valid_pdf():
+    response = client.post(
+        "/documents/upload",
+        data={"title": "Test PDF"},
+        files={
+            "file": (
+                "sample.pdf",
+                b"%PDF-1.4\nSample PDF content",
+                "application/pdf"
+            )
+        }
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["title"] == "Test PDF"
+    assert data["filename"] == "sample.pdf"
+    assert data["id"]
+    assert data["file_path"]
+
+    saved_file = Path(data["file_path"])
+    assert saved_file.exists()
+
+    saved_file.unlink()
+
+
+def test_upload_invalid_extension():
+    response = client.post(
+        "/documents/upload",
+        data={"title": "Invalid File"},
+        files={
+            "file": (
+                "sample.txt",
+                b"This is a text file",
+                "text/plain"
+            )
+        }
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Only PDF files are allowed"
+
+
+def test_upload_fake_pdf():
+    response = client.post(
+        "/documents/upload",
+        data={"title": "Fake PDF"},
+        files={
+            "file": (
+                "fake.pdf",
+                b"This is not a PDF",
+                "application/pdf"
+            )
+        }
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Invalid PDF file"

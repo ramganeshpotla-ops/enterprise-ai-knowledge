@@ -2,10 +2,12 @@
 from sqlalchemy.orm import Session 
 from app.database import get_db
 from app.models.document import Document
-from fastapi import APIRouter,HTTPException,Depends
 from app.schemas.document import DocumentCreate,DocumentResponse
 import uuid
 from sqlalchemy import select
+from app.storage import save_file
+from pathlib import Path
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form
 
 router = APIRouter()
 
@@ -83,3 +85,45 @@ def delete_document(
     return {
         "message": "Document deleted successfully"
     }
+
+
+@router.post("/documents/upload", status_code=201, response_model=DocumentResponse)
+def upload_document(
+    title: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    # Step 1: Validate filename extension
+    if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are allowed"
+        )
+
+    # Step 2: Validate PDF file signature
+    file_header = file.file.read(5)
+    file.file.seek(0)
+
+    if file_header != b"%PDF-":
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid PDF file"
+        )
+
+    # Step 3: Save the uploaded file
+    file_path = save_file(file)
+
+    # Step 4: Create database record
+    new_document = Document(
+        id=str(uuid.uuid4()),
+        title=title,
+        filename=file.filename,
+        file_path=file_path
+    )
+
+    # Step 5: Save record in SQLite
+    db.add(new_document)
+    db.commit()
+    db.refresh(new_document)
+
+    return new_document

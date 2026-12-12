@@ -31,3 +31,6 @@ dist/
 
 # IDE settings
 .vscode/
+
+# Uploaded user documents
+uploads/

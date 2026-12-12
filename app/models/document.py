@@ -8,3 +8,4 @@ class Document(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True)
     title: Mapped[str] = mapped_column(String, nullable = False)
     filename: Mapped[str] = mapped_column(String, nullable = False)
+    file_path: Mapped[str | None] = mapped_column(String, nullable=True)
