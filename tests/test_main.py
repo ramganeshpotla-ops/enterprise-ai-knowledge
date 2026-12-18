@@ -192,18 +192,22 @@ def reset_database():
     yield
 
 
+
 def test_upload_valid_pdf():
-    response = client.post(
-        "/documents/upload",
-        data={"title": "Test PDF"},
-        files={
-            "file": (
-                "sample.pdf",
-                b"%PDF-1.4\nSample PDF content",
-                "application/pdf"
-            )
-        }
-    )
+    sample_pdf_path = Path(__file__).resolve().parents[1] / "sample.pdf"
+
+    with open(sample_pdf_path, "rb") as pdf_file:
+        response = client.post(
+            "/documents/upload",
+            data={"title": "Test PDF"},
+            files={
+                "file": (
+                    "sample.pdf",
+                    pdf_file,
+                    "application/pdf"
+                )
+            }
+        )
 
     assert response.status_code == 201
 
@@ -213,6 +217,12 @@ def test_upload_valid_pdf():
     assert data["filename"] == "sample.pdf"
     assert data["id"]
     assert data["file_path"]
+    assert data["extracted_text"]
+    assert "Northstar Solutions" in data["extracted_text"]
+    retrieved_response = client.get(f"/documents/{data['id']}")
+
+    assert retrieved_response.status_code == 200
+    assert retrieved_response.json()["extracted_text"] == data["extracted_text"]
 
     saved_file = Path(data["file_path"])
     assert saved_file.exists()

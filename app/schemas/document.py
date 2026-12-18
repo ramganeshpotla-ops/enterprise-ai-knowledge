@@ -12,6 +12,7 @@ class DocumentResponse(BaseModel):
     title: str
     filename: str
     file_path: str | None = None
+    extracted_text: str | None = None
 
 
 

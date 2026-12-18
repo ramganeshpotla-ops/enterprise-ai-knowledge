@@ -6,6 +6,7 @@ from app.schemas.document import DocumentCreate,DocumentResponse
 import uuid
 from sqlalchemy import select
 from app.storage import save_file
+from app.services.pdf_service import extract_text_from_pdf
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form
 
@@ -112,11 +113,13 @@ def upload_document(
 
     # Step 3: Save the uploaded file
     file_path = save_file(file)
+    extracted_text = extract_text_from_pdf(file_path)
 
     # Step 4: Create database record
     new_document = Document(
         id=str(uuid.uuid4()),
         title=title,
+        extracted_text=extracted_text,
         filename=file.filename,
         file_path=file_path
     )
