@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-
+from app.models.document_chunk import DocumentChunk
 from app.api.main import app
 from app.database import Base, get_db
 
@@ -223,6 +223,26 @@ def test_upload_valid_pdf():
 
     assert retrieved_response.status_code == 200
     assert retrieved_response.json()["extracted_text"] == data["extracted_text"]
+        # Verify generated chunks are stored in the database
+    db = TestingSessionLocal()
+
+    try:
+        chunks = (
+            db.query(DocumentChunk)
+            .filter_by(document_id=data["id"])
+            .order_by(DocumentChunk.chunk_index)
+            .all()
+        )
+
+        assert len(chunks) > 0
+
+        for index, chunk in enumerate(chunks):
+            assert chunk.document_id == data["id"]
+            assert chunk.chunk_index == index
+            assert chunk.content.strip()
+
+    finally:
+        db.close()
 
     saved_file = Path(data["file_path"])
     assert saved_file.exists()

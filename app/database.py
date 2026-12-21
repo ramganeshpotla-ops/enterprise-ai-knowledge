@@ -1,6 +1,7 @@
 from sqlalchemy import create_engine
 from app.models.document import Base
 from sqlalchemy.orm import sessionmaker
+from app.models.document_chunk import DocumentChunk
 
 DATABASE_URL = "sqlite:///./enterprise_ai.db"
 

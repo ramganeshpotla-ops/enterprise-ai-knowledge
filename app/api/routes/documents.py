@@ -9,6 +9,9 @@ from app.storage import save_file
 from app.services.pdf_service import extract_text_from_pdf
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form
+from app.models.document_chunk import DocumentChunk
+from app.services.chunking_service import chunk_text_by_separators
+
 
 router = APIRouter()
 
@@ -114,6 +117,11 @@ def upload_document(
     # Step 3: Save the uploaded file
     file_path = save_file(file)
     extracted_text = extract_text_from_pdf(file_path)
+    chunks = chunk_text_by_separators(
+    text=extracted_text,
+    chunk_size=1000,
+    overlap=150
+)
 
     # Step 4: Create database record
     new_document = Document(
@@ -123,6 +131,15 @@ def upload_document(
         filename=file.filename,
         file_path=file_path
     )
+    for index, chunk_content in enumerate(chunks):
+        document_chunk = DocumentChunk(
+            id=str(uuid.uuid4()),
+            chunk_index=index,
+            content=chunk_content
+        )
+
+        new_document.chunks.append(document_chunk)
+    
 
     # Step 5: Save record in SQLite
     db.add(new_document)
