@@ -34,3 +34,6 @@ dist/
 
 # Uploaded user documents
 uploads/
+
+# Local vector database
+chroma_db/

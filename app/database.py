@@ -2,6 +2,7 @@ from sqlalchemy import create_engine
 from app.models.document import Base
 from sqlalchemy.orm import sessionmaker
 from app.models.document_chunk import DocumentChunk
+from app.models.vector_cleanup_task import VectorCleanupTask
 
 DATABASE_URL = "sqlite:///./enterprise_ai.db"
 
