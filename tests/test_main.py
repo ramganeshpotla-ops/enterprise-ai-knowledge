@@ -473,3 +473,57 @@ def test_vector_cleanup_retries_after_failure(monkeypatch):
     finally:
         collection.delete(ids=[chunk_id])
         db.close()
+
+
+# -------------------------------
+# RAG QUESTION API TESTS
+# -------------------------------
+
+def test_ask_question_success(monkeypatch):
+
+    # Mock the RAG service
+    def mock_answer_question(query, top_k):
+        assert query == "What is FastAPI?"
+        assert top_k == 5
+
+        return "FastAPI is a modern Python web framework."
+
+    monkeypatch.setattr(
+        "app.api.routes.questions.answer_question",
+        mock_answer_question
+    )
+
+    response = client.post(
+        "/ask",
+        json={
+            "question": "What is FastAPI?"
+        }
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "answer": "FastAPI is a modern Python web framework."
+    }
+
+
+def test_ask_question_empty_query():
+
+    response = client.post(
+        "/ask",
+        json={
+            "question": ""
+        }
+    )
+
+    assert response.status_code == 422
+
+
+def test_ask_question_missing_field():
+
+    response = client.post(
+        "/ask",
+        json={}
+    )
+
+    assert response.status_code == 422
