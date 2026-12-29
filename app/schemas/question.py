@@ -10,5 +10,13 @@ class QuestionRequest(BaseModel):
     )
 
 
+class SourceResponse(BaseModel):
+    document_id: str
+    title: str
+    filename: str
+    chunk_index: int
+
+
 class QuestionResponse(BaseModel):
     answer: str
+    sources: list[SourceResponse]

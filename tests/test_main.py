@@ -479,14 +479,24 @@ def test_vector_cleanup_retries_after_failure(monkeypatch):
 # RAG QUESTION API TESTS
 # -------------------------------
 
+
 def test_ask_question_success(monkeypatch):
 
-    # Mock the RAG service
-    def mock_answer_question(query, top_k):
+    def mock_answer_question(query, db, top_k):
         assert query == "What is FastAPI?"
         assert top_k == 5
 
-        return "FastAPI is a modern Python web framework."
+        return {
+            "answer": "FastAPI is a modern Python web framework.",
+            "sources": [
+                {
+                    "document_id": "doc-1",
+                    "title": "AI Engineer Notes",
+                    "filename": "ai_engineer_notes.pdf",
+                    "chunk_index": 0
+                }
+            ]
+        }
 
     monkeypatch.setattr(
         "app.api.routes.questions.answer_question",
@@ -503,8 +513,17 @@ def test_ask_question_success(monkeypatch):
     assert response.status_code == 200
 
     assert response.json() == {
-        "answer": "FastAPI is a modern Python web framework."
+        "answer": "FastAPI is a modern Python web framework.",
+        "sources": [
+            {
+                "document_id": "doc-1",
+                "title": "AI Engineer Notes",
+                "filename": "ai_engineer_notes.pdf",
+                "chunk_index": 0
+            }
+        ]
     }
+
 
 
 def test_ask_question_empty_query():
